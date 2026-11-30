@@ -2275,6 +2275,10 @@
       color: var(--text-2);
     }
 
+    .usage-mail-btn {
+      margin: 0 0 12px;
+    }
+
     .usage-warn {
       margin-top: 4px;
       font-size: 13px;
@@ -6030,6 +6034,22 @@
         return;
       }
       list.appendChild(el('p', 'sent-hint', '依門市資料表列出每位 RC／AC。「登入」是打開系統的次數；AC 要開手機通知才收得到新訂單提醒（RC 不用開）。'));
+      const pending = people.filter(function (p) { return usageLevel(p) < 2; });
+      if (pending.length) {
+        const mailBtn = el('button', 'btn btn-secondary usage-mail-btn', '複製提醒信（未啟用 ' + pending.length + ' 位）');
+        mailBtn.type = 'button';
+        mailBtn.addEventListener('click', function () {
+          if (mailBtn.disabled) return;
+          mailBtn.disabled = true; // 一次只跑一個複製流程(Safari 連點會互相取消)
+          let job;
+          try { job = Promise.resolve(copyUsageMail(pending)); } catch (e) { job = Promise.resolve(false); }
+          job.catch(function () { return false; }).then(function (ok) {
+            mailBtn.disabled = false;
+            showToast(ok ? '已複製提醒信，到 Outlook 新郵件貼上，再填收件人' : '複製失敗，請再按一次');
+          });
+        });
+        list.appendChild(mailBtn);
+      }
       [['ac', 'AC'], ['rc', 'RC']].forEach(function (g) {
         const group = people.filter(function (p) { return p.role === g[0]; });
         if (!group.length) return;
@@ -6044,6 +6064,49 @@
         list.appendChild(head);
         group.forEach(function (p) { list.appendChild(buildUsageCard(p)); });
       });
+    }
+
+    // 「複製提醒信」:主旨+內文+名單表格。HTML 版貼到 Outlook 是表格,純文字版用 Tab 分隔(貼到 Excel 也是表格)
+    function copyUsageMail(pending) {
+      const rows = pending.slice().sort(function (a, b) {
+        return (a.role === b.role ? 0 : a.role === 'ac' ? -1 : 1) || usageLevel(a) - usageLevel(b) ||
+          String(a.name).localeCompare(String(b.name), 'zh-Hant');
+      }).map(function (p) {
+        // 欄位裡的 Tab/換行換成空格,純文字版才不會多一欄或斷行
+        return [p.role === 'ac' ? 'AC' : 'RC', String(p.name), String(p.stores),
+          usageLevel(p) === 0 ? '還沒登入' : '已登入，還沒開手機通知'].map(function (c) { return c.replace(/[\t\r\n]+/g, ' '); });
+      });
+      const head = ['身分', '姓名', '負責門市數', '目前狀況'];
+      const subject = '主旨：【提醒】Big Order 管理系統尚未完成啟用';
+      const intro = ['各位好：', '',
+        '以下夥伴還沒完成 Big Order 管理系統的啟用，麻煩抽空完成：',
+        '1. 還沒登入：打開 Big Order 管理系統，輸入公司信箱，收信取得驗證碼後登入。',
+        '2. AC 還沒開手機通知：登入後按右上角鈴鐺「開啟通知」，才收得到新訂單提醒。', ''];
+      const outro = ['', '有問題請聯絡 Eunice，謝謝！'];
+      const text = [subject, ''].concat(intro, [head.join('\t')],
+        rows.map(function (r) { return r.join('\t'); }), outro).join('\n');
+      const esc = function (s) {
+        return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
+      };
+      const cell = 'border:1px solid #999;padding:4px 10px;';
+      const html = '<div style="font-family:Microsoft JhengHei,sans-serif;font-size:14px">' +
+        '<p>' + esc(subject) + '</p>' +
+        intro.map(function (l) { return l ? '<p style="margin:0">' + esc(l) + '</p>' : '<br>'; }).join('') +
+        '<table style="border-collapse:collapse"><tr>' +
+        head.map(function (h) { return '<th style="' + cell + 'background:#eee">' + esc(h) + '</th>'; }).join('') + '</tr>' +
+        rows.map(function (r) {
+          return '<tr>' + r.map(function (c) { return '<td style="' + cell + '">' + esc(c) + '</td>'; }).join('') + '</tr>';
+        }).join('') + '</table>' +
+        outro.map(function (l) { return l ? '<p style="margin:0">' + esc(l) + '</p>' : '<br>'; }).join('') + '</div>';
+      if (navigator.clipboard && navigator.clipboard.write && typeof ClipboardItem !== 'undefined') {
+        try {
+          return navigator.clipboard.write([new ClipboardItem({
+            'text/html': new Blob([html], { type: 'text/html' }),
+            'text/plain': new Blob([text], { type: 'text/plain' })
+          })]).then(function () { return true; }, function () { return copyPlain(text); });
+        } catch (e) { /* 舊瀏覽器:退回純文字 */ }
+      }
+      return copyPlain(text);
     }
 
     function buildUsageCard(p) {
