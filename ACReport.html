@@ -1057,6 +1057,30 @@
       overflow: hidden;
     }
 
+    .amount-wrap.is-off {
+      opacity: 0.45;
+    }
+
+    /* 「客戶自行下單」勾選框:勾了就不用填金額 */
+    .self-order {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      margin-top: 8px;
+      font-size: 15px;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .self-order input {
+      width: 22px;
+      height: 22px;
+      margin: 0;
+      accent-color: var(--green);
+      flex: none;
+    }
+
     .amount-wrap:focus-within {
       border-color: var(--blue);
       box-shadow: 0 0 0 3px var(--blue-soft);
@@ -3041,7 +3065,9 @@
     const STATUS_HINT = {};
     STATUS_HINT[STATUS_PENDING] = '還沒打給顧客';
     STATUS_HINT[STATUS_NOT_ORDERED] = '已聯繫，顧客還沒下單';
-    STATUS_HINT[STATUS_WON] = '顧客已下單，需填金額';
+    STATUS_HINT[STATUS_WON] = '顧客已下單，填金額或自行下單';
+    // 已成交但沒有金額 = 客戶自行下單(門市不知道金額)
+    const SELF_ORDER_TEXT = '客戶自行下單';
     STATUS_HINT[STATUS_LOST] = '顧客決定不訂了';
     const STATUS_CLASS = {};
     STATUS_CLASS[STATUS_PENDING] = 'pending';
@@ -4395,8 +4421,9 @@
       meta.appendChild(metaItem('users', '預計人數', o.people));
       meta.appendChild(metaItem('cash', '預算範圍', o.budget));
       meta.appendChild(metaItem('phone', '聯絡電話', o.phone, true));
-      if (o.status === STATUS_WON && o.dealAmount) {
-        meta.appendChild(metaItem('trophy', '成交金額', formatMoney(o.dealAmount)));
+      if (o.status === STATUS_WON) {
+        // 已成交但沒有金額 = 客戶自行下單
+        meta.appendChild(metaItem('trophy', '成交金額', o.dealAmount ? formatMoney(o.dealAmount) : SELF_ORDER_TEXT));
       }
       if (o.status === STATUS_WON && o.dealTime) {
         meta.appendChild(metaItem('check', '成交時間', o.dealTime));
@@ -4456,6 +4483,15 @@
       if (o.status === STATUS_WON && o.dealAmount) amountInput.value = o.dealAmount;
       amountWrap.appendChild(amountInput);
       amount.appendChild(amountWrap);
+      // 客戶自行下單(門市不知道金額):勾了就不用填金額
+      const wasSelf = o.status === STATUS_WON && !o.dealAmount;
+      const selfLabel = el('label', 'self-order');
+      const selfBox = document.createElement('input');
+      selfBox.type = 'checkbox';
+      selfBox.checked = wasSelf;
+      selfLabel.appendChild(selfBox);
+      selfLabel.appendChild(document.createTextNode(SELF_ORDER_TEXT + '（不用填金額）'));
+      amount.appendChild(selfLabel);
       card.appendChild(amount);
 
       const saveRow = el('div', 'save-row');
@@ -4473,7 +4509,8 @@
       function setSaving(on) {
         saving = on;
         picker.querySelectorAll('input').forEach(function (i) { i.disabled = on; });
-        amountInput.disabled = on;
+        selfBox.disabled = on;
+        amountInput.disabled = on || selfBox.checked;
       }
 
       // 沒有變更就不能按儲存,避免誤觸;有變更時按鈕才亮起來
@@ -4481,38 +4518,49 @@
         if (saving) return;
         const s = selected();
         amount.hidden = s !== STATUS_WON;
-        const changed = s !== o.status || (s === STATUS_WON && amountInput.value.trim() !== String(o.dealAmount || ''));
+        amountInput.disabled = selfBox.checked;
+        amountWrap.classList.toggle('is-off', selfBox.checked);
+        const changed = s !== o.status || (s === STATUS_WON && (selfBox.checked !== wasSelf ||
+          (!selfBox.checked && amountInput.value.trim() !== String(o.dealAmount || ''))));
         saveBtn.disabled = !changed;
-        saveBtn.textContent = changed ? '儲存為「' + label(s) + '」' : '狀態未變更';
+        saveBtn.textContent = changed ? '儲存為「' + label(s) + (s === STATUS_WON && selfBox.checked ? '・' + SELF_ORDER_TEXT : '') + '」' : '狀態未變更';
       }
 
       picker.addEventListener('change', function () {
         refreshDirty();
-        if (selected() === STATUS_WON && !amountInput.value) amountInput.focus();
+        if (selected() === STATUS_WON && !amountInput.value && !selfBox.checked) amountInput.focus();
       });
       amountInput.addEventListener('input', refreshDirty);
+      selfBox.addEventListener('change', function () {
+        if (selfBox.checked) amountInput.value = '';
+        refreshDirty();
+        if (!selfBox.checked) amountInput.focus();
+      });
       saveBtn.addEventListener('click', function () {
         if (saving) return;
-        saveStatus(o, selected(), amountInput.value.trim(), saveBtn, setSaving, function onFail() {
+        const self = selected() === STATUS_WON && selfBox.checked;
+        saveStatus(o, selected(), self ? '' : amountInput.value.trim(), saveBtn, setSaving, function onFail() {
           setSaving(false);
           refreshDirty();
-        });
+        }, self);
       });
       refreshDirty();
 
       return card;
     }
 
-    function saveStatus(order, newStatus, amountValue, btn, setSaving, onFail) {
+    function saveStatus(order, newStatus, amountValue, btn, setSaving, onFail, selfOrder) {
       if (PREVIEW_AS) {
         alert('預覽模式只能看，不能修改。');
         if (onFail) onFail();
         return;
       }
-      if (newStatus === STATUS_WON) {
+      selfOrder = newStatus === STATUS_WON && selfOrder === true;
+      if (selfOrder) amountValue = '';
+      if (newStatus === STATUS_WON && !selfOrder) {
         const amt = Number(amountValue);
         if (!amountValue || isNaN(amt) || amt <= 0) {
-          alert('選擇「已成交」時，請輸入有效的成交金額');
+          alert('選擇「已成交」時，請輸入有效的成交金額；客戶自行下單請勾選「' + SELF_ORDER_TEXT + '」');
           return;
         }
       }
@@ -4524,6 +4572,7 @@
       // expected*:畫面上看到的舊值,後端發現試算表已被別人改過就不覆蓋
       gasCall('updateNodeStatus', {
         orderId: order.orderId, submitTimeKey: order.submitTimeKey, newStatus: newStatus, dealAmount: amountValue,
+        selfOrder: selfOrder,
         expectedStatus: order.status, expectedAmount: order.status === STATUS_WON ? String(order.dealAmount || '') : ''
       })
         .then(function (res) {
@@ -4754,11 +4803,15 @@
     }
 
     function summarize(orders) {
-      const s = { total: orders.length, counts: {}, amount: 0, overdue: 0, soon: 0, uncontacted: 0, todo: 0 };
+      // priced:有金額的成交筆數(平均金額用它當分母);selfOrders:客戶自行下單(已成交、沒有金額)
+      const s = { total: orders.length, counts: {}, amount: 0, priced: 0, selfOrders: 0, overdue: 0, soon: 0, uncontacted: 0, todo: 0 };
       STATUSES.forEach(function (st) { s.counts[st] = 0; });
       orders.forEach(function (o) {
         if (s.counts[o.status] !== undefined) s.counts[o.status]++;
-        if (o.status === STATUS_WON) s.amount += Number(o.dealAmount) || 0;
+        if (o.status === STATUS_WON) {
+          if (o.dealAmount === null || o.dealAmount === undefined || o.dealAmount === '') s.selfOrders++;
+          else { s.amount += Number(o.dealAmount) || 0; s.priced++; }
+        }
         const k = todoKind(o);
         if (k) { s[k]++; s.todo++; }
       });
@@ -4836,7 +4889,7 @@
         },
         extra: {
           label: '平均成交金額',
-          get: function (g) { return g.won && g.amount ? formatMoney(Math.round(g.amount / g.won)) : '—'; }
+          get: function (g) { return g.priced ? formatMoney(Math.round(g.amount / g.priced)) : '—'; }
         }
       }));
 
@@ -4937,9 +4990,9 @@
       const box = el('section', 'kpis four');
       box.setAttribute('aria-label', '重點數字');
       box.appendChild(kpi('訂單數', s.total.toLocaleString('zh-TW'), '處理中 ' + s.open + ' 筆'));
-      box.appendChild(kpi('成交金額', formatMoney(s.amount), s.won ? s.won + ' 筆成交' : '尚無成交'));
+      box.appendChild(kpi('成交金額', formatMoney(s.amount), s.won ? s.won + ' 筆成交' + (s.selfOrders ? '（' + s.selfOrders + ' 筆' + SELF_ORDER_TEXT + '）' : '') : '尚無成交'));
       box.appendChild(kpi('成交率', pct(s.won, s.won + s.lost), '已結案 ' + (s.won + s.lost) + ' 筆'));
-      box.appendChild(kpi('平均成交金額', s.won ? formatMoney(s.amount / s.won) : '—', '每筆成交訂單'));
+      box.appendChild(kpi('平均成交金額', s.priced ? formatMoney(s.amount / s.priced) : '—', s.selfOrders ? '不含' + SELF_ORDER_TEXT : '每筆成交訂單'));
       wrap.appendChild(box);
       // 待處理三類(互不重疊):點卡片,下方清單只列那一類
       const todo = el('section', 'kpis three');
