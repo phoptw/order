@@ -5176,7 +5176,8 @@
         });
         col.appendChild(stack);
         const axis = el('div', 'col-axis', mo + '月');
-        if (y !== lastYear) axis.appendChild(el('small', null, y));
+        // 每欄都放年份那一行(沒有年份時放空白)，底線才會對齊
+        axis.appendChild(el('small', null, y !== lastYear ? y : ' '));
         lastYear = y;
         col.appendChild(axis);
         cols.appendChild(col);
