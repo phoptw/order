@@ -592,6 +592,104 @@
       text-align: center;
     }
 
+    /* 休假代理:身分下方的提示條、設定面板 */
+    .deleg-bar {
+      margin: 0 16px 12px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--amber-soft);
+      color: var(--amber);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.55;
+    }
+
+    .deleg-bar[hidden] {
+      display: none;
+    }
+
+    .deleg-bar div + div {
+      margin-top: 4px;
+    }
+
+    .deleg-form {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .deleg-form label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 13px;
+      color: var(--text-2);
+      min-width: 0;
+    }
+
+    .deleg-form[hidden],
+    .deleg-form [hidden] {
+      display: none;
+    }
+
+    .deleg-form .wide {
+      grid-column: 1 / -1;
+    }
+
+    .deleg-form .code-email {
+      width: 100%;
+    }
+
+    .deleg-form .btn {
+      grid-column: 1 / -1;
+      justify-self: start;
+    }
+
+    .deleg-list {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .deleg-list:empty {
+      display: none;
+    }
+
+    .deleg-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface);
+      font-size: 14px;
+    }
+
+    .deleg-item .txt {
+      flex: 1;
+      min-width: 0;
+      line-height: 1.5;
+    }
+
+    .deleg-tag {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 1px 8px;
+      border-radius: 999px;
+      margin-right: 6px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .deleg-tag.on {
+      background: var(--amber-soft);
+      color: var(--amber);
+    }
+
     .code-result {
       margin-top: 10px;
       font-size: 14px;
@@ -2317,6 +2415,7 @@
     body.admin-menu #pushBtn,
     body.admin-menu #previewBtn,
     body.admin-menu #codeBtn,
+    body.admin-menu #delegBtn,
     body.admin-menu #syncBtn,
     body.admin-menu #logoutBtn {
       display: none;
@@ -2669,6 +2768,7 @@
             <div class="appbar-status" id="status"></div>
           </div>
           <button class="icon-btn" id="pushBtn" aria-label="手機通知" title="手機通知" aria-expanded="false" aria-controls="pushPanel" data-icon="bell" hidden></button>
+          <button class="icon-btn" id="delegBtn" aria-label="休假代理" title="休假代理" aria-expanded="false" aria-controls="delegPanel" data-icon="calendar" hidden></button>
           <button class="icon-btn" id="previewBtn" aria-label="預覽 RC/AC 的畫面" title="預覽 RC/AC 的畫面" aria-expanded="false" aria-controls="previewPanel" data-icon="eye" hidden></button>
           <button class="icon-btn" id="codeBtn" aria-label="幫人產生登入碼" title="幫人產生登入碼（收不到驗證碼信時）" aria-expanded="false" aria-controls="codePanel" data-icon="key" hidden></button>
           <button class="icon-btn" id="syncBtn" aria-label="立即從試算表同步新訂單" title="立即從試算表同步新訂單" data-icon="sync" hidden></button>
@@ -2680,6 +2780,7 @@
         <div class="menu-pop" id="adminMenu" role="menu" hidden>
           <button type="button" class="menu-item" role="menuitem" data-act="usage"><span data-icon="users"></span>啟用狀況</button>
           <button type="button" class="menu-item" role="menuitem" data-act="pushBtn"><span data-icon="bell"></span>手機通知</button>
+          <button type="button" class="menu-item" role="menuitem" data-act="delegBtn"><span data-icon="calendar"></span>休假代理</button>
           <button type="button" class="menu-item" role="menuitem" data-act="previewBtn"><span data-icon="eye"></span>預覽 RC／AC 的畫面</button>
           <button type="button" class="menu-item" role="menuitem" data-act="codeBtn"><span data-icon="key"></span>幫人產生登入碼</button>
           <button type="button" class="menu-item" role="menuitem" data-act="syncBtn"><span data-icon="sync"></span>立即同步新訂單</button>
@@ -2693,6 +2794,32 @@
             <div class="identity-sub" id="identitySub"></div>
           </div>
         </div>
+        <!-- 休假代理:我正在代理誰 / 我休假中由誰代理 -->
+        <div class="deleg-bar" id="delegBar" role="status" hidden></div>
+        <!-- 休假代理設定(AC 本人、RC、管理員) -->
+        <form class="push-panel code-panel" id="delegPanel" hidden novalidate>
+          <div class="push-text">
+            <div class="push-title">休假代理</div>
+            <div class="push-sub" id="delegIntro">AC 休長假時指定代理人（同區的 AC 或他的 RC）。期間內這位 AC 的手機通知和信都改給代理人，本人完全不收；代理人可以查看和更新他的訂單。期間結束後自動恢復。</div>
+            <div class="deleg-form" id="delegForm">
+              <label class="wide" id="delegAcWrap">休假的 AC
+                <select class="code-email" id="delegAc"></select>
+              </label>
+              <label class="wide">代理人
+                <select class="code-email" id="delegTo"></select>
+              </label>
+              <label>開始日期
+                <input type="date" class="code-email" id="delegStart">
+              </label>
+              <label>結束日期（含這天）
+                <input type="date" class="code-email" id="delegEnd">
+              </label>
+              <button type="submit" class="btn btn-small btn-primary" id="delegSubmit">設定代理</button>
+            </div>
+            <div class="code-result" id="delegMsg" role="status"></div>
+            <div class="deleg-list" id="delegList"></div>
+          </div>
+        </form>
         <!-- 手機通知(網頁推播;管理員、AC) -->
         <div class="push-panel" id="pushPanel" hidden>
           <div class="push-text">
@@ -3056,6 +3183,8 @@
     const STATUSES = [STATUS_PENDING, STATUS_NOT_ORDERED, STATUS_WON, STATUS_LOST];
     const CLOSED_STATUSES = [STATUS_WON, STATUS_LOST];
     const OPEN_STATUSES = [STATUS_PENDING, STATUS_NOT_ORDERED];
+    // 「快到用餐日」= 今天到幾天內要用餐(跟後端 SOON_DAYS、試算表 URGENT_DAYS 同一個數字;2026-12-08 改成 3)
+    const SOON_DAYS = 3;
     // 畫面上顯示的名稱與說明
     const STATUS_LABEL = {};
     STATUS_LABEL[STATUS_PENDING] = '尚未聯繫';
@@ -3162,6 +3291,8 @@
       // 目前這頁立刻重抓;其他分頁標成過期,切過去時才重抓
       // (不一起重抓:同時打好幾支 API 比較慢,也會蓋掉其他頁還沒儲存的選擇)
       stale.report = stale.detail = stale.mail = true;
+      // 休假代理可能剛開始或剛結束:重新讀一次(提示條、可不可以更新跟著變)
+      if ((role === 'ac' || role === 'rc') && !PREVIEW_AS) refreshDelegInfo();
       if (view === 'report') {
         loadReport();
       } else if (view === 'mail') {
@@ -3214,6 +3345,7 @@
     const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     let pushSub = null;
     let pushBusy = false;
+    let pushOtherEndpoint = ''; // 伺服器說這支手機登記在別的身分名下(heal 沒蓋掉)
 
     function pushRegistration() {
       return navigator.serviceWorker.register('sw.js').then(function () { return navigator.serviceWorker.ready; });
@@ -3244,12 +3376,17 @@
           : '這個瀏覽器不支援網頁通知，請改用 Chrome、Edge 或 Safari。',
         denied: '之前拒絕了通知權限。請到瀏覽器或手機設定裡，把這個網站的通知改成「允許」，再回來按一次開啟。',
         off: role === 'ac'
-          ? '還沒開啟。開啟後，管理員把新訂單寄給你的門市時、以及每天 9 點還有沒聯繫的訂單時，這支手機會跳通知（不含顧客資料）。'
-          : '還沒開啟。開啟後，有新訂單要處理時，這支手機會跳通知（內容只有筆數）。',
+          ? '還沒開啟。開啟後，管理員把新訂單寄給你的門市（或你代理的 AC 的門市）時、以及每天 9 點有訂單用餐日已過或快到用餐日時，這支手機會跳通知（不含顧客資料）。休假有人代理的期間不會通知你。'
+          : role === 'rc'
+            ? '還沒開啟。RC 平常不會收到通知；只有在你代理休假 AC 的期間，有新訂單寄給他的門市、或每天 9 點有訂單用餐日已過或快到用餐日時，這支手機會跳通知（不含顧客資料）。'
+            : '還沒開啟。開啟後，有新訂單要處理時，這支手機會跳通知（內容只有筆數）。',
         on: role === 'ac'
-          ? '已開啟。有新訂單寄給你的門市、或每天 9 點還有沒聯繫的訂單時，這支手機會跳通知。晚上 8 點到早上 7 點不會通知。'
-          : '已開啟。有新訂單要處理時，這支手機會跳通知。',
-        busy: '處理中…'
+          ? '已開啟。有新訂單寄給你的門市（或你代理的 AC 的門市）、或每天 9 點有訂單用餐日已過或快到用餐日時，這支手機會跳通知。晚上 8 點到早上 7 點不會通知；休假有人代理的期間也不會通知你。'
+          : role === 'rc'
+            ? '已開啟。只有在你代理休假 AC 的期間，有新訂單寄給他的門市、或每天 9 點有訂單用餐日已過或快到用餐日時，這支手機會跳通知。晚上 8 點到早上 7 點不會通知。'
+            : '已開啟。有新訂單要處理時，這支手機會跳通知。',
+        busy: '處理中…',
+        other: '這支手機的通知目前登記在另一個身分名下（例如你兼任的 AC／RC），用現在這個身分收不到。要改成現在的身分，請按「關閉通知」再按「開啟通知」。'
       };
       $('pushStatus').textContent = texts[state] || '';
       if (state === 'off' || state === 'denied') button('開啟通知', 'btn-primary', enablePush);
@@ -3257,6 +3394,7 @@
         button('發測試通知', 'btn-secondary', testPush);
         button('關閉通知', 'btn-secondary', disablePush);
       }
+      if (state === 'other') button('關閉通知', 'btn-secondary', disablePush);
     }
 
     // 讀這支手機目前的狀態;heal:登入時把已有的訂閱再送給伺服器一次(伺服器那邊被清掉時自動補回)
@@ -3264,8 +3402,16 @@
       if (!PUSH_SUPPORTED) { renderPush('unsupported'); return Promise.resolve(); }
       return pushRegistration().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
         pushSub = sub && Notification.permission === 'granted' ? sub : null;
-        renderPush(pushSub ? 'on' : (Notification.permission === 'denied' ? 'denied' : 'off'));
-        if (heal && pushSub) gasCall('pushSubscribe', { subscription: pushSub.toJSON() }).catch(function () { /* 下次登入再試 */ });
+        renderPush(pushSub ? (pushOtherEndpoint === pushSub.endpoint ? 'other' : 'on') : (Notification.permission === 'denied' ? 'denied' : 'off'));
+        // heal:這支手機已登記在別的身分(兼任 AC/RC 換身分登入)時,伺服器不會蓋掉
+        if (heal && pushSub) {
+          const mine = pushSub;
+          gasCall('pushSubscribe', { subscription: mine.toJSON(), heal: true }).then(function (res) {
+            if (!res || !res.success) return;
+            pushOtherEndpoint = res.kept ? mine.endpoint : '';
+            if (pushSub === mine && !pushBusy) renderPush(res.kept ? 'other' : 'on');
+          }).catch(function () { /* 下次登入再試 */ });
+        }
       }).catch(function () { renderPush('unsupported'); });
     }
 
@@ -3292,6 +3438,7 @@
             throw new Error(res ? res.error : '後端回傳空值');
           }
           pushSub = sub;
+          pushOtherEndpoint = '';
           return gasCall('pushTest', { endpoint: sub.endpoint });
         });
       }).then(function (res) {
@@ -3325,6 +3472,7 @@
         .then(function () {
           pushBusy = false;
           pushSub = null;
+          pushOtherEndpoint = '';
           renderPush('off');
           showToast('已關閉這支手機的通知');
         }).catch(function (err) {
@@ -3418,6 +3566,280 @@
       window.open(location.pathname + '#preview=' + encodeURIComponent(v), '_blank', 'noopener');
     });
 
+    // ===== 休假代理 =====
+    // 登入時帶回(後端 delegationInfo):covering = 我現在代理的 AC;away = 我自己進行中或最近排定的休假(AC 才有)
+    let delegInfo = { covering: [], away: null };
+    let myAcName = ''; // AC 登入時的本人名字(切換「我自己 / 代理的 AC」用)
+    function sameName(a, b) { return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase(); }
+    function delegWho(d) { return (d.role === 'rc' ? 'RC ' : 'AC ') + d.to; }
+    function delegShort(ymd) { // 2026-12-08 → 12/8
+      const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(ymd || '');
+      return m ? Number(m[1]) + '/' + Number(m[2]) : ymd;
+    }
+    function coveringAc(ac) {
+      return ((delegInfo && delegInfo.covering) || []).find(function (c) { return sameName(c.ac, ac); }) || null;
+    }
+
+    // 身分下方的提示:我休假中由誰代理 / 我正在代理誰
+    function renderDelegBar() {
+      const bar = $('delegBar');
+      bar.innerHTML = '';
+      const info = delegInfo || {};
+      const lines = [];
+      if (info.away) {
+        const a = info.away;
+        lines.push(a.active
+          ? '你目前休假中（' + a.start + '–' + a.end + '），這段期間的訂單通知和信都改給代理人 ' + delegWho(a) + '，你不會收到。'
+          : '你已排定 ' + a.start + '–' + a.end + ' 休假，期間的訂單通知和信會改給代理人 ' + delegWho(a) + '。');
+      }
+      (info.covering || []).forEach(function (c) {
+        lines.push('你正在代理 AC ' + c.ac + '（' + c.start + '–' + c.end + '），他的訂單通知和信都會給你。' +
+          (role === 'ac' ? '在「訂單明細」上方選「' + c.ac + '」就可以查看、更新他的訂單。' : '在「訂單明細」選 ' + c.ac + '，就可以查看、更新他的訂單。'));
+      });
+      lines.forEach(function (t) { bar.appendChild(el('div', null, t)); });
+      bar.hidden = !lines.length;
+    }
+
+    // AC:有代理別人時,訂單明細上方多一個選單(我自己 / 代理的 AC);沒有就藏起來
+    function fillAcPickerForAc() {
+      const covering = (delegInfo && delegInfo.covering) || [];
+      if (role !== 'ac' || !covering.length) {
+        if (role === 'ac') {
+          $('adminPicker').hidden = true;
+          $('acSelect').innerHTML = '';
+          // 代理剛結束、畫面還停在別人的訂單:回到自己的
+          if (myAcName && currentAc && !sameName(currentAc, myAcName)) loadOrders(myAcName);
+        }
+        return;
+      }
+      const select = $('acSelect');
+      select.innerHTML = '';
+      const mine = el('option', null, myAcName + '（我自己）');
+      mine.value = myAcName;
+      select.appendChild(mine);
+      covering.forEach(function (c) {
+        const opt = el('option', null, c.ac + '（代理中，至 ' + c.end + '）');
+        opt.value = c.ac;
+        select.appendChild(opt);
+      });
+      const cur = covering.find(function (c) { return sameName(c.ac, currentAc); });
+      select.value = cur ? cur.ac : myAcName;
+      $('adminPicker').hidden = false;
+      if (!cur && currentAc && !sameName(currentAc, myAcName)) loadOrders(myAcName);
+    }
+
+    // RC:明細選單裡代理中的 AC 加註「代理中」
+    function labelCoveredInSelect() {
+      if (role !== 'rc') return;
+      Array.prototype.forEach.call($('acSelect').options, function (opt) {
+        if (!opt.value) return;
+        const c = coveringAc(opt.value);
+        opt.textContent = c ? opt.value + '（代理中，至 ' + c.end + '）' : opt.value;
+      });
+    }
+
+    function applyDelegInfo(info) {
+      const wasCovering = !!(role === 'rc' && currentAc && coveringAc(currentAc));
+      const wasEditable = canEditCurrent();
+      delegInfo = info && typeof info === 'object' ? { covering: info.covering || [], away: info.away || null } : { covering: [], away: null };
+      renderDelegBar();
+      if (role === 'ac') fillAcPickerForAc();
+      if (role === 'rc') {
+        labelCoveredInSelect();
+        setIdentity($('identityName').textContent, rcIdentitySub());
+        // 正在看的這位 AC 剛開始 / 不再代理:重新讀(範圍不同:代理中是他全部的訂單,平常只有 RC 自己區域的)
+        if (currentAc && wasCovering !== !!coveringAc(currentAc)) { loadOrders(currentAc); return; }
+      }
+      // 卡片上的「可以更新 / 唯讀」改變了才重畫(沒變就不動,免得清掉還沒儲存的選擇)
+      if (currentAc && ordersState === 'ok' && wasEditable !== canEditCurrent()) renderCurrentTab();
+    }
+    let rcAcCount = 0;
+    function rcIdentitySub() {
+      return 'RC・負責 ' + rcAcCount + ' 位 AC' + (delegInfo.covering.length ? '（代理中的 AC 可以更新，其他唯讀）' : '（唯讀）');
+    }
+    // RC 只有在代理這位 AC 時才能改他的訂單
+    function canEditCurrent() {
+      if (role === 'rc') return !!coveringAc(currentAc);
+      return true;
+    }
+
+    function refreshDelegInfo() {
+      const who = role;
+      gasCall('getDelegations').then(function (res) {
+        if (role === who && res && res.success && res.info) applyDelegInfo(res.info);
+      }).catch(function () { /* 下次重新整理再試 */ });
+    }
+    // 設定 / 取消代理後:管理員的寄信助手收件人可能要換人,重新讀
+    function afterDelegChange() {
+      if (role !== 'admin') return;
+      stale.mail = true;
+      if (view === 'mail') loadMail();
+    }
+
+    function delegMsg(text, isErr) {
+      const m = $('delegMsg');
+      m.className = 'code-result' + (isErr ? ' err' : '');
+      m.textContent = text || '';
+    }
+    let delegManage = [];
+    let delegSeq = 0;
+    function loadDelegPanel() {
+      const seq = ++delegSeq;
+      delegMsg('讀取中…');
+      $('delegForm').hidden = true;
+      $('delegList').innerHTML = '';
+      gasCall('getDelegations').then(function (res) {
+        if (seq !== delegSeq) return;
+        if (!res || !res.success) { delegMsg(res ? res.error : '後端回傳空值', true); return; }
+        delegMsg('');
+        renderDelegPanel(res);
+      }).catch(function (err) {
+        if (seq === delegSeq) delegMsg(err && err.message ? err.message : String(err), true);
+      });
+    }
+
+    function fillDelegTo() {
+      const sel = $('delegTo');
+      const prev = sel.value;
+      sel.innerHTML = '';
+      const m = delegManage.find(function (x) { return x.ac === $('delegAc').value; });
+      const cands = (m && m.candidates) || [];
+      const ph = el('option', null, cands.length ? '請選擇代理人…' : (m ? '這位 AC 沒有可選的代理人' : '請先選擇休假的 AC'));
+      ph.value = '';
+      sel.appendChild(ph);
+      [['ac', '同區的 AC'], ['rc', 'RC']].forEach(function (g) {
+        const list = cands.filter(function (c) { return c.role === g[0]; });
+        if (!list.length) return;
+        const og = document.createElement('optgroup');
+        og.label = g[1];
+        list.forEach(function (c) {
+          const o = el('option', null, (c.role === 'rc' ? 'RC ' : 'AC ') + c.name);
+          o.value = c.role + ':' + c.name;
+          og.appendChild(o);
+        });
+        sel.appendChild(og);
+      });
+      sel.value = prev;
+      if (sel.value !== prev) sel.value = '';
+    }
+
+    function renderDelegPanel(res) {
+      delegManage = res.manage || [];
+      if (res.info) applyDelegInfo(res.info);
+      const acSel = $('delegAc');
+      const prev = acSel.value;
+      acSel.innerHTML = '';
+      if (delegManage.length !== 1) {
+        const ph = el('option', null, '請選擇休假的 AC…');
+        ph.value = '';
+        acSel.appendChild(ph);
+      }
+      delegManage.forEach(function (m) {
+        const o = el('option', null, m.ac + (m.candidates && m.candidates.length ? '' : '（沒有可選的代理人）'));
+        o.value = m.ac;
+        o.disabled = !(m.candidates && m.candidates.length);
+        acSel.appendChild(o);
+      });
+      acSel.value = prev;
+      // 原本選的不在了、還沒選過(只有一位時直接選他,例如 AC 本人)、或選到不能設定的
+      if (!acSel.value || acSel.value !== prev || (acSel.selectedOptions[0] && acSel.selectedOptions[0].disabled)) {
+        acSel.value = delegManage.length === 1 ? delegManage[0].ac : '';
+      }
+      $('delegAcWrap').hidden = role === 'ac';
+      fillDelegTo();
+      const today = res.today || '';
+      $('delegStart').min = today;
+      if (!$('delegStart').value || $('delegStart').value < today) $('delegStart').value = today;
+      $('delegEnd').min = $('delegStart').value || today;
+      const usable = delegManage.some(function (m) { return m.candidates && m.candidates.length; });
+      $('delegForm').hidden = !usable;
+      if (!usable) {
+        delegMsg(role === 'ac' ? '你的區域沒有其他 AC 或 RC 可以當代理人，請聯絡管理員。' : '目前沒有可以設定代理的 AC。');
+      }
+      const list = $('delegList');
+      list.innerHTML = '';
+      (res.items || []).forEach(function (d) {
+        const row = el('div', 'deleg-item');
+        const txt = el('div', 'txt');
+        txt.appendChild(el('span', 'deleg-tag' + (d.active ? ' on' : ''), d.active ? '進行中' : '已排定'));
+        txt.appendChild(document.createTextNode('AC ' + d.ac + ' 休假 ' + d.start + '–' + d.end + '，由 ' + delegWho(d) + ' 代理'));
+        row.appendChild(txt);
+        if (d.canCancel) {
+          const b = el('button', 'btn btn-small btn-secondary', '取消');
+          b.type = 'button';
+          b.addEventListener('click', function () { cancelDeleg(d, b); });
+          row.appendChild(b);
+        }
+        list.appendChild(row);
+      });
+    }
+
+    function cancelDeleg(d, btn) {
+      if (!confirm('要取消這筆代理嗎？\n\nAC ' + d.ac + ' 休假 ' + d.start + '–' + d.end + '，由 ' + delegWho(d) + ' 代理。\n取消後，' + d.ac + ' 的訂單通知和信馬上恢復寄給本人。')) return;
+      btn.disabled = true;
+      delegMsg('取消中…');
+      const seq = ++delegSeq;
+      gasCall('cancelDelegation', { id: d.id }).then(function (res) {
+        btn.disabled = false;
+        if (seq !== delegSeq) return;
+        if (!res || !res.success) { delegMsg(res ? res.error : '後端回傳空值', true); return; }
+        renderDelegPanel(res);
+        afterDelegChange();
+        delegMsg('已取消這筆代理。');
+        showToast('已取消休假代理');
+      }).catch(function (err) {
+        btn.disabled = false;
+        if (seq === delegSeq) delegMsg(err && err.message ? err.message : String(err), true);
+      });
+    }
+
+    $('delegBtn').addEventListener('click', function () {
+      const panel = $('delegPanel');
+      panel.hidden = !panel.hidden;
+      this.setAttribute('aria-expanded', String(!panel.hidden));
+      if (!panel.hidden) loadDelegPanel();
+    });
+    $('delegAc').addEventListener('change', fillDelegTo);
+    $('delegStart').addEventListener('change', function () {
+      $('delegEnd').min = this.value || $('delegStart').min;
+      if ($('delegEnd').value && this.value && $('delegEnd').value < this.value) $('delegEnd').value = '';
+    });
+
+    $('delegPanel').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const btn = $('delegSubmit');
+      if (btn.disabled) return;
+      const ac = $('delegAc').value;
+      const to = $('delegTo').value;
+      const start = $('delegStart').value;
+      const end = $('delegEnd').value;
+      if (!ac) { delegMsg('請選擇休假的 AC', true); return; }
+      if (!to) { delegMsg('請選擇代理人', true); return; }
+      if (!start || !end) { delegMsg('請選擇開始和結束日期', true); return; }
+      if (end < start) { delegMsg('結束日期不能早於開始日期', true); return; }
+      const toRole = to.slice(0, 2);
+      const toName = to.slice(3);
+      const whoText = (toRole === 'rc' ? 'RC ' : 'AC ') + toName;
+      if (!confirm('確定要設定休假代理嗎？\n\nAC ' + ac + ' 在 ' + delegShort(start) + '–' + delegShort(end) + ' 休假，由 ' + whoText + ' 代理。\n' +
+        '這段期間 ' + ac + ' 不會收到任何訂單通知和信，全部改給 ' + whoText + '；期間結束後自動恢復。')) return;
+      btn.disabled = true;
+      delegMsg('設定中…');
+      const seq = ++delegSeq;
+      gasCall('setDelegation', { ac: ac, role: toRole, to: toName, start: start, end: end }).then(function (res) {
+        btn.disabled = false;
+        if (seq !== delegSeq) return;
+        if (!res || !res.success) { delegMsg(res ? res.error : '後端回傳空值', true); return; }
+        $('delegEnd').value = '';
+        renderDelegPanel(res);
+        afterDelegChange();
+        delegMsg(start === res.today ? '已設定，今天開始生效。' : '已設定，到 ' + delegShort(start) + ' 會自動生效。');
+        showToast('已設定休假代理');
+      }).catch(function (err) {
+        btn.disabled = false;
+        if (seq === delegSeq) delegMsg(err && err.message ? err.message : String(err), true);
+      });
+    });
+
     // ===== 管理員:幫人產生登入碼 =====
     $('codeBtn').addEventListener('click', function () {
       const panel = $('codePanel');
@@ -3474,6 +3896,23 @@
         if (e.data && e.data.type === 'openOrders' && role === 'ac' && currentAc) {
           setView('detail');
           loadOrders(currentAc);
+          if (!PREVIEW_AS) refreshDelegInfo(); // 代理可能在登入後才開始:選單補上代理的 AC
+        }
+        // RC 代理 AC 期間點了通知:打開代理的那位 AC(正在看的若是代理中的 AC 就留在那位)
+        // (代理可能在登入後才開始:先重新讀代理資料再打開)
+        if (e.data && e.data.type === 'openOrders' && role === 'rc' && !PREVIEW_AS) {
+          gasCall('getDelegations').then(function (res) {
+            if (role !== 'rc' || !res || !res.success) return;
+            applyDelegInfo(res.info);
+            const c = coveringAc(currentAc) || delegInfo.covering[0];
+            if (!c) return;
+            // 選單裡的寫法(門市資料表的大小寫可能改過)
+            const opt = Array.prototype.find.call($('acSelect').options, function (o) { return o.value && sameName(o.value, c.ac); });
+            if (!opt) return;
+            setView('detail');
+            $('acSelect').value = opt.value;
+            loadOrders(opt.value);
+          }).catch(function () { /* 點通知只是捷徑,失敗就留在原畫面 */ });
         }
       });
     }
@@ -3870,25 +4309,33 @@
         // 管理員:右上角只留重新整理和選單,其他功能收進選單(預覽分頁的身分是 RC/AC,不會有選單)
         $('menuBtn').hidden = role !== 'admin';
         document.body.classList.toggle('admin-menu', role === 'admin');
-        const canPush = !preview && (role === 'admin' || role === 'ac');
+        // RC 平常不收通知,只有代理 AC 期間會收到那位 AC 的通知
+        const canPush = !preview && (role === 'admin' || role === 'ac' || role === 'rc');
         $('pushBtn').hidden = !canPush;
         if (canPush) refreshPushState(true);
+        // 休假代理:AC 本人、RC、管理員都可以設定(預覽時不開)
+        $('delegBtn').hidden = preview || !(role === 'admin' || role === 'ac' || role === 'rc');
         $('viewSwitch').classList.toggle('three', role === 'admin');
+        const delegFromLogin = res.delegation || null;
 
         if (role === 'ac') {
           // AC 主要工作是更新狀態,預設停在「訂單明細」;報表只含自己名下門市
+          myAcName = res.ac;
           setIdentity(res.ac, '只會看到你名下門市的訂單');
           $('viewSwitchWrap').hidden = false;
           $('adminPicker').hidden = true;
+          applyDelegInfo(delegFromLogin); // 有代理別人時會顯示「我自己 / 代理的 AC」選單
           setView('detail', true);
           loadOrders(res.ac, res.initial && res.initial.orders);
         } else {
           if (role === 'admin') {
             setIdentity(res.name || '管理員', '管理員・可查看全部報表、訂單與寄信助手');
           } else {
-            setIdentity(res.rc, 'RC・負責 ' + (res.acList || []).length + ' 位 AC（唯讀）');
+            rcAcCount = (res.acList || []).length;
+            setIdentity(res.rc, 'RC・負責 ' + rcAcCount + ' 位 AC（唯讀）');
           }
           fillAcSelect(res.acList || []);
+          if (role === 'rc') applyDelegInfo(delegFromLogin);
           $('viewSwitchWrap').hidden = false;
           $('adminPicker').hidden = false;
           currentAc = '';
@@ -3966,6 +4413,22 @@
       $('codeBtn').setAttribute('aria-expanded', 'false');
       $('codeEmail').value = '';
       $('codeResult').textContent = '';
+      pushOtherEndpoint = '';
+      // 休假代理:收起面板、清掉上一位的代理資料
+      delegSeq++;
+      delegInfo = { covering: [], away: null };
+      delegManage = [];
+      myAcName = '';
+      rcAcCount = 0;
+      $('delegPanel').hidden = true;
+      $('delegBtn').hidden = true;
+      $('delegBtn').setAttribute('aria-expanded', 'false');
+      ['delegAc', 'delegTo', 'delegList', 'delegBar'].forEach(function (id) { $(id).innerHTML = ''; });
+      $('delegBar').hidden = true;
+      $('delegStart').value = '';
+      $('delegEnd').value = '';
+      $('delegSubmit').disabled = false; // 送出中被登出(登入過期):重新登入後按鈕要能再按
+      delegMsg('');
       setMenuOpen(false);
       $('menuBtn').hidden = true;
       document.body.classList.remove('admin-menu');
@@ -4184,6 +4647,8 @@
         return;
       }
       ordersState = 'loading';
+      // RC:代理可能在登入後才開始 / 結束,每次讀訂單順便重讀代理資料(卡片可不可以更新跟著對)
+      if (role === 'rc' && !PREVIEW_AS) refreshDelegInfo();
       $('searchHint').hidden = true;
       setDetailStatus('載入中…');
       showSkeleton('list');
@@ -4298,7 +4763,7 @@
         if (o.status === STATUS_WON && o.dealAmount && !isNaN(Number(o.dealAmount))) wonSum += Number(o.dealAmount);
         if (due[o.status] && typeof o.daysUntil === 'number') {
           if (o.daysUntil < 0) due[o.status].past++;
-          else if (o.daysUntil <= 2) due[o.status].soon++;
+          else if (o.daysUntil <= SOON_DAYS) due[o.status].soon++;
         }
       });
 
@@ -4358,7 +4823,7 @@
       else if (d === 0) text = '今天用餐';
       else if (d === 1) text = '明天用餐';
       else text = d + ' 天後用餐';
-      const tag = el('span', 'tag' + (d < 0 ? ' late' : (d <= 2 ? ' soon' : '')));
+      const tag = el('span', 'tag' + (d < 0 ? ' late' : (d <= SOON_DAYS ? ' soon' : '')));
       tag.appendChild(iconEl('clock', 'ic-sm'));
       tag.appendChild(document.createTextNode(text));
       return tag;
@@ -4403,7 +4868,7 @@
       if (o.orderId) card.appendChild(el('div', 'order-no', '訂單編號 ' + o.orderId));
 
       // 「待下單」且用餐日期逼近/已過期時,額外提示
-      if (o.status === STATUS_NOT_ORDERED && typeof o.daysUntil === 'number' && o.daysUntil <= 2) {
+      if (o.status === STATUS_NOT_ORDERED && typeof o.daysUntil === 'number' && o.daysUntil <= SOON_DAYS) {
         const overdue = o.daysUntil < 0;
         const alert = el('div', 'alert' + (overdue ? ' late' : ''));
         alert.appendChild(iconEl('alert', 'ic-sm'));
@@ -4430,8 +4895,8 @@
       }
       card.appendChild(meta);
 
-      // RC 只能看,不能改
-      if (role === 'rc') {
+      // RC 只能看,不能改(代理這位 AC 期間除外)
+      if (!canEditCurrent()) {
         const note = el('div', 'readonly-note');
         note.appendChild(iconEl('eyeView', 'ic-sm'));
         note.appendChild(document.createTextNode('檢視模式：狀態由 AC 更新'));
@@ -4787,8 +5252,8 @@
 
     // 待處理的三類(2026-11-18 定):互不重疊,一筆只算一類,依序判斷;每一類對應 AC 要做的事
     //   overdue     用餐日已過、還沒結案      → 回報成交或流失
-    //   soon        今天～2 天內用餐、還沒成交 → 確認訂單
-    //   uncontacted 派單超過 24 小時還是「尚未聯繫」→ 請門市聯繫客戶(跟 AC 推播、RC 雙週報表同一個門檻)
+    //   soon        今天～3 天內用餐、還沒成交 → 確認訂單(2026-12-08 從 2 天改成 3 天)
+    //   uncontacted 派單超過 24 小時還是「尚未聯繫」→ 請門市聯繫客戶(跟 RC 雙週報表、AC 每週信同一個門檻)
     const UNCONTACTED_HOURS = 24;
     const TODO_KINDS = ['overdue', 'soon', 'uncontacted'];
     const TODO_LABEL = { overdue: '用餐日已過', soon: '快到用餐日', uncontacted: '未聯繫' };
@@ -4796,7 +5261,7 @@
     function todoKind(o) {
       if (OPEN_STATUSES.indexOf(o.status) === -1) return '';
       if (typeof o.daysUntil === 'number' && o.daysUntil < 0) return 'overdue';
-      if (typeof o.daysUntil === 'number' && o.daysUntil <= 2) return 'soon';
+      if (typeof o.daysUntil === 'number' && o.daysUntil <= SOON_DAYS) return 'soon';
       if (o.status === STATUS_PENDING && typeof o.sentKey === 'number' &&
         (reportNow || Date.now()) - o.sentKey > UNCONTACTED_HOURS * 3600000) return 'uncontacted';
       return '';
@@ -4931,9 +5396,9 @@
         '統計範圍：已寄出通知、已分配門市的訂單；期間依「用餐日期」篩選。' +
         '成交率 ＝ 已成交 ÷（已成交＋已流失），只計算已結案的訂單。' +
         '待處理分三類，一筆只算一類：「用餐日已過」＝ 用餐日過了還沒結案（請回報成交或流失）；' +
-        '「快到用餐日」＝ 今天到 2 天內要用餐、還沒成交（請門市確認訂單）；' +
+        '「快到用餐日」＝ 今天到 ' + SOON_DAYS + ' 天內要用餐、還沒成交（請門市確認訂單）；' +
         '「未聯繫」＝ 派單超過 24 小時還是尚未聯繫（請門市聯繫客戶）。' +
-        'AC 的每日待辦摘要只要有訂單「用餐日已過仍未結案」或「派單超過 24 小時仍未聯繫」（不管歸在哪一類），整封信就會副本給 RC' +
+        'AC 的每週待辦摘要（每週一 9:00）只要有訂單「用餐日已過仍未結案」或「派單超過 24 小時仍未聯繫」（不管歸在哪一類），整封信就會副本給 RC' +
         '（信裡的訂單都屬於同一位 RC、而且找得到 RC 的信箱時才副本；跨兩位 RC 或認不出 RC 就不副本）。'));
     }
 
@@ -4971,8 +5436,8 @@
         ops.pendingOverdue ? ops.pendingOverdue + ' 筆超過 24 小時' : '還沒寄給門市', { warn: ops.pendingOverdue > 0 }), 'pending', '打開待寄送'));
       grid.appendChild(linkKpi(kpi('待分配門市', ops.unassigned === null ? '—' : ops.unassigned, '還沒指派門市', { warn: ops.unassigned > 0 }), 'unassigned', '打開待分配門市'));
       const d = ops.lastDigest;
-      grid.appendChild(kpi('每日待辦摘要', d ? '已寄 ' + d.sentCount + ' 位' : '尚無紀錄',
-        d ? '最近一次：' + d.time : '設定排程後每天 9:00 寄出', { warn: !!(d && d.notSent.length) }));
+      grid.appendChild(kpi('每週待辦摘要', d ? '已寄 ' + d.sentCount + ' 位' : '尚無紀錄',
+        d ? '最近一次：' + d.time : '每週一 9:00 寄出', { warn: !!(d && d.notSent.length) }));
       p.appendChild(grid);
 
       if (d && d.notSent.length) {
@@ -4998,7 +5463,7 @@
       const todo = el('section', 'kpis three');
       todo.setAttribute('aria-label', '待處理訂單');
       todo.appendChild(focusKpi(kpi('用餐日已過', s.overdue, '還沒結案，請回報結果', { warn: s.overdue > 0, icon: 'alert' }), 'overdue', s.overdue));
-      todo.appendChild(focusKpi(kpi('快到用餐日', s.soon, '2 天內用餐，請門市確認訂單', { warn: s.soon > 0, icon: 'clock' }), 'soon', s.soon));
+      todo.appendChild(focusKpi(kpi('快到用餐日', s.soon, SOON_DAYS + ' 天內用餐，請門市確認訂單', { warn: s.soon > 0, icon: 'clock' }), 'soon', s.soon));
       todo.appendChild(focusKpi(kpi('未聯繫', s.uncontacted, '派單超過 24 小時，請門市聯繫客戶', { warn: s.uncontacted > 0, icon: 'phone' }), 'uncontacted', s.uncontacted));
       wrap.appendChild(todo);
       return wrap;
