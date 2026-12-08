@@ -532,6 +532,33 @@
       display: none;
     }
 
+    /* 面板右上角的叉叉:關掉面板(等於再按一次開它的那顆按鈕) */
+    .push-panel {
+      position: relative;
+      padding-right: 48px;
+    }
+
+    .panel-close {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 36px;
+      height: 36px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--text-3);
+      font-size: 26px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .panel-close:hover,
+    .panel-close:focus-visible {
+      background: var(--border);
+      color: var(--text);
+    }
+
     .push-text {
       flex: 1 1 220px;
       min-width: 0;
@@ -2798,6 +2825,7 @@
         <div class="deleg-bar" id="delegBar" role="status" hidden></div>
         <!-- 休假代理設定(AC 本人、RC、管理員) -->
         <form class="push-panel code-panel" id="delegPanel" hidden novalidate>
+          <button type="button" class="panel-close" data-close="delegBtn" aria-label="關閉" title="關閉">×</button>
           <div class="push-text">
             <div class="push-title">休假代理</div>
             <div class="push-sub" id="delegIntro">AC 休長假時指定代理人（同區的 AC 或他的 RC）。期間內這位 AC 的手機通知和信都改給代理人，本人完全不收；代理人可以查看和更新他的訂單。期間結束後自動恢復。</div>
@@ -2822,6 +2850,7 @@
         </form>
         <!-- 手機通知(網頁推播;管理員、AC) -->
         <div class="push-panel" id="pushPanel" hidden>
+          <button type="button" class="panel-close" data-close="pushBtn" aria-label="關閉" title="關閉">×</button>
           <div class="push-text">
             <div class="push-title">這支手機的訂單通知</div>
             <div class="push-sub" id="pushStatus"></div>
@@ -2830,6 +2859,7 @@
         </div>
         <!-- 管理員:幫收不到驗證碼信的人產生登入碼(不寄信,用 LINE / 電話告訴他) -->
         <form class="push-panel code-panel" id="codePanel" hidden novalidate>
+          <button type="button" class="panel-close" data-close="codeBtn" aria-label="關閉" title="關閉">×</button>
           <div class="push-text">
             <div class="push-title">幫人產生登入碼</div>
             <div class="push-sub">收不到驗證碼信時用：輸入他的公司信箱，把登入碼用 LINE 或電話告訴他。他在登入畫面輸入信箱後，按下方「我已經有登入碼」再輸入。30 分鐘內有效、只能用一次。</div>
@@ -2842,6 +2872,7 @@
         </form>
         <!-- 管理員:用 RC/AC 的身分看畫面(開新分頁、只能看) -->
         <form class="push-panel code-panel" id="previewPanel" hidden novalidate>
+          <button type="button" class="panel-close" data-close="previewBtn" aria-label="關閉" title="關閉">×</button>
           <div class="push-text">
             <div class="push-title">預覽 RC／AC 的畫面</div>
             <div class="push-sub">選一位 RC 或 AC，開新分頁看他登入後看到的畫面（範圍、隱藏的舊單都一樣）。只能看，不能修改，也不會記在他名下。</div>
@@ -3756,6 +3787,12 @@
       if (!usable) {
         delegMsg(role === 'ac' ? '你的區域沒有其他 AC 或 RC 可以當代理人，請聯絡管理員。' : '目前沒有可以設定代理的 AC。');
       }
+      // 預覽:看得到他的面板(可選的代理人、已設定的代理),但不能送出
+      if (PREVIEW_AS) {
+        // 下拉選單照樣可以點開看(可選的 AC、代理人),只停用送出
+        $('delegSubmit').disabled = true;
+        if (usable) delegMsg('預覽模式：這是他看到的代理面板，只能看，不能設定或取消。');
+      }
       const list = $('delegList');
       list.innerHTML = '';
       (res.items || []).forEach(function (d) {
@@ -3764,7 +3801,7 @@
         txt.appendChild(el('span', 'deleg-tag' + (d.active ? ' on' : ''), d.active ? '進行中' : '已排定'));
         txt.appendChild(document.createTextNode('AC ' + d.ac + ' 休假 ' + d.start + '–' + d.end + '，由 ' + delegWho(d) + ' 代理'));
         row.appendChild(txt);
-        if (d.canCancel) {
+        if (d.canCancel && !PREVIEW_AS) {
           const b = el('button', 'btn btn-small btn-secondary', '取消');
           b.type = 'button';
           b.addEventListener('click', function () { cancelDeleg(d, b); });
@@ -3793,6 +3830,16 @@
       });
     }
 
+    // 面板右上角的叉叉:等於再按一次開面板的那顆按鈕;焦點回到那顆按鈕(管理員的按鈕收在選單裡,回到選單鈕)
+    document.querySelectorAll('.panel-close').forEach(function (x) {
+      x.addEventListener('click', function () {
+        const opener = $(x.dataset.close);
+        if (x.parentNode.hidden) return;
+        opener.click();
+        (document.body.classList.contains('admin-menu') ? $('menuBtn') : opener).focus();
+      });
+    });
+
     $('delegBtn').addEventListener('click', function () {
       const panel = $('delegPanel');
       panel.hidden = !panel.hidden;
@@ -3808,7 +3855,7 @@
     $('delegPanel').addEventListener('submit', function (e) {
       e.preventDefault();
       const btn = $('delegSubmit');
-      if (btn.disabled) return;
+      if (btn.disabled || PREVIEW_AS) return;
       const ac = $('delegAc').value;
       const to = $('delegTo').value;
       const start = $('delegStart').value;
@@ -4313,8 +4360,8 @@
         const canPush = !preview && (role === 'admin' || role === 'ac' || role === 'rc');
         $('pushBtn').hidden = !canPush;
         if (canPush) refreshPushState(true);
-        // 休假代理:AC 本人、RC、管理員都可以設定(預覽時不開)
-        $('delegBtn').hidden = preview || !(role === 'admin' || role === 'ac' || role === 'rc');
+        // 休假代理:AC 本人、RC、管理員都可以設定(預覽時看得到面板,但不能設定 / 取消)
+        $('delegBtn').hidden = !(role === 'admin' || role === 'ac' || role === 'rc');
         $('viewSwitch').classList.toggle('three', role === 'admin');
         const delegFromLogin = res.delegation || null;
 
