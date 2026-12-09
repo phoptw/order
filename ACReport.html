@@ -3371,9 +3371,12 @@
     });
 
     // ===== 手機通知(網頁推播;目前只有管理員)=====
-    // iPhone:要先用 Safari「加入主畫面」、從主畫面圖示打開才支援(iOS 16.4 以上);Android / 電腦的 Chrome、Edge 直接可用
+    // iPhone:要先用 Safari「加入主畫面」、從主畫面圖示打開才支援(iOS 16.4 以上);Android 的 Chrome / Samsung 網際網路、電腦的 Chrome / Edge 直接可用(Android 版 Edge 不行)
     const PUSH_SUPPORTED = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
     const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    // Android 版 Edge:網頁推播收不到,「加到主畫面」也只是捷徑 → 請改用 Chrome / Samsung 網際網路
+    const IS_EDGE_ANDROID = /EdgA\//.test(navigator.userAgent);
+    const EDGE_ANDROID_TIP = '請改用 Chrome 打開這個網址後加入桌面再開啟通知。';
     let pushSub = null;
     let pushBusy = false;
     let pushOtherEndpoint = ''; // 伺服器說這支手機登記在別的身分名下(heal 沒蓋掉)
@@ -3404,7 +3407,7 @@
       const texts = {
         unsupported: IS_IOS
           ? 'iPhone 要先用 Safari 把這個網頁「加入主畫面」，再從主畫面的圖示打開，才能開啟通知（iOS 16.4 以上）。'
-          : '這個瀏覽器不支援網頁通知，請改用 Chrome、Edge 或 Safari。',
+          : IS_EDGE_ANDROID ? EDGE_ANDROID_TIP : '這個瀏覽器不支援網頁通知，請改用 Chrome（Android／電腦）或 Safari（iPhone）。',
         denied: '之前拒絕了通知權限。請到瀏覽器或手機設定裡，把這個網站的通知改成「允許」，再回來按一次開啟。',
         off: role === 'ac'
           ? '還沒開啟。開啟後，管理員把新訂單寄給你的門市（或你代理的 AC 的門市）時、以及每天 9 點有訂單用餐日已過或快到用餐日時，這支手機會跳通知（不含顧客資料）。休假有人代理的期間不會通知你。'
@@ -3419,8 +3422,10 @@
         busy: '處理中…',
         other: '這支手機的通知目前登記在另一個身分名下（例如你兼任的 AC／RC），用現在這個身分收不到。要改成現在的身分，請按「關閉通知」再按「開啟通知」。'
       };
-      $('pushStatus').textContent = texts[state] || '';
-      if (state === 'off' || state === 'denied') button('開啟通知', 'btn-primary', enablePush);
+      // Android 版 Edge 還沒開過通知:只叫他換瀏覽器,不給開啟按鈕(開了也收不到)
+      const edgeBlock = IS_EDGE_ANDROID && (state === 'off' || state === 'denied');
+      $('pushStatus').textContent = edgeBlock ? EDGE_ANDROID_TIP : (texts[state] || '');
+      if (!edgeBlock && (state === 'off' || state === 'denied')) button('開啟通知', 'btn-primary', enablePush);
       if (state === 'on') {
         button('發測試通知', 'btn-secondary', testPush);
         button('關閉通知', 'btn-secondary', disablePush);
