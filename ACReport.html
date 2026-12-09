@@ -5705,7 +5705,7 @@
       const table = el('table', 'tbl');
       const thead = el('thead');
       const hr = el('tr');
-      ['RC', 'AC', '訂單編號', '轉單日期', '成交日期'].forEach(function (t) { hr.appendChild(el('th', null, t)); });
+      ['RC', 'AC', '門市', '訂單編號', '轉單日期', '成交日期'].forEach(function (t) { hr.appendChild(el('th', null, t)); });
       thead.appendChild(hr);
       table.appendChild(thead);
       const tbody = el('tbody');
@@ -5713,6 +5713,7 @@
         const tr = el('tr');
         tr.appendChild(el('td', null, o.rc || '—'));
         tr.appendChild(el('td', null, o.ac || '—'));
+        tr.appendChild(el('td', null, o.storeName || '—'));
         tr.appendChild(el('td', null, o.orderId || '—'));
         tr.appendChild(el('td', null, dayText(o.sentKey)));
         tr.appendChild(el('td', null, dealDay(o.dealTime) || '—'));
