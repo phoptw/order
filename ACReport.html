@@ -5385,6 +5385,11 @@
 
       const attention = buildAttentionPanel(orders);
       if (attention) body.appendChild(attention);
+      // 管理員:客戶自行下單(已成交、沒有金額)的訂單清單,跟著上方期間/RC/AC 篩選
+      if (role === 'admin') {
+        const selfPanel = buildSelfOrderPanel(orders);
+        if (selfPanel) body.appendChild(selfPanel);
+      }
 
       const months = aggregate(
         orders.filter(function (o) { return typeof o.diningDateKey === 'number'; }),
@@ -5666,6 +5671,56 @@
         more.addEventListener('click', function () { attnShowAll = true; renderReport(); focusAttnPanel(false); });
         p.appendChild(more);
       }
+      return p;
+    }
+
+    // 「客戶自行下單」(管理員):已成交、門市不知道金額的訂單,用餐日新的在前;先列 8 筆
+    function isSelfOrder(o) {
+      return o.status === STATUS_WON && (o.dealAmount === null || o.dealAmount === undefined || o.dealAmount === '');
+    }
+    // 一列一筆:RC / AC / 訂單編號 / 轉單日期(寄給門市) / 成交日期;成交日期新的在前,沒有日期的排最後
+    function dayText(ms) {
+      if (typeof ms !== 'number' || !isFinite(ms)) return '—';
+      const d = new Date(ms + 8 * 3600000); // 一律用台灣時間的日期(跟成交日期同一個日曆)
+      return d.getUTCFullYear() + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + String(d.getUTCDate()).padStart(2, '0');
+    }
+    // 成交日期統一成 yyyy/MM/dd(舊資料可能是 2026/12/2、2026-12-10T09:00 之類);看不懂的照原文
+    function dealDay(v) {
+      const s = String(v || '').trim();
+      const m = /^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})(?!\d)/.exec(s);
+      return m ? m[1] + '/' + m[2].padStart(2, '0') + '/' + m[3].padStart(2, '0') : s;
+    }
+    function buildSelfOrderPanel(orders) {
+      const items = orders.filter(isSelfOrder).sort(function (a, b) {
+        // 看得懂的日期才拿來排;看不懂的(照原文顯示)跟沒日期的一起排最後
+        const da = /^\d{4}\/\d{2}\/\d{2}$/.test(dealDay(a.dealTime)) ? dealDay(a.dealTime) : '';
+        const db = /^\d{4}\/\d{2}\/\d{2}$/.test(dealDay(b.dealTime)) ? dealDay(b.dealTime) : '';
+        if (!da !== !db) return da ? -1 : 1;
+        return da < db ? 1 : da > db ? -1 : 0;
+      });
+      if (!items.length) return null;
+      const p = panel(SELF_ORDER_TEXT, items.length + ' 筆・已成交、沒有金額');
+      p.id = 'selfOrderPanel';
+      const wrap = el('div', 'tbl-wrap');
+      const table = el('table', 'tbl');
+      const thead = el('thead');
+      const hr = el('tr');
+      ['RC', 'AC', '訂單編號', '轉單日期', '成交日期'].forEach(function (t) { hr.appendChild(el('th', null, t)); });
+      thead.appendChild(hr);
+      table.appendChild(thead);
+      const tbody = el('tbody');
+      items.forEach(function (o) {
+        const tr = el('tr');
+        tr.appendChild(el('td', null, o.rc || '—'));
+        tr.appendChild(el('td', null, o.ac || '—'));
+        tr.appendChild(el('td', null, o.orderId || '—'));
+        tr.appendChild(el('td', null, dayText(o.sentKey)));
+        tr.appendChild(el('td', null, dealDay(o.dealTime) || '—'));
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      wrap.appendChild(table);
+      p.appendChild(wrap);
       return p;
     }
 
