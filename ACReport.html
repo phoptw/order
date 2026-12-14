@@ -3267,6 +3267,7 @@
     const reportFilter = { period: 'all', rc: '', ac: '' };
     const tableSort = {};
     let showAllStores = false;
+    let selfOrderOpen = false; // 「客戶自行下單」清單展開中(預設收起)
 
     function hasValue(v) {
       return v !== undefined && v !== null && String(v).trim() !== '' && v !== NO_VALUE_TEXT;
@@ -3439,7 +3440,7 @@
       return pushRegistration().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
         pushSub = sub && Notification.permission === 'granted' ? sub : null;
         renderPush(pushSub ? (pushOtherEndpoint === pushSub.endpoint ? 'other' : 'on') : (Notification.permission === 'denied' ? 'denied' : 'off'));
-        // heal:這支手機已登記在別的身分(兼任 AC/RC 換身分登入)時,伺服器不會蓋掉
+        // heal:通知跟著裝置走,伺服器會改登記成現在登入的人(舊版伺服器回 kept 時才顯示「登記在別的身分」)
         if (heal && pushSub) {
           const mine = pushSub;
           gasCall('pushSubscribe', { subscription: mine.toJSON(), heal: true }).then(function (res) {
@@ -4427,6 +4428,7 @@
       reportFilter.rc = '';
       reportFilter.ac = '';
       showAllStores = false;
+      selfOrderOpen = false;
       Object.keys(updatedAt).forEach(function (k) { updatedAt[k] = ''; stale[k] = false; });
       resetMail();
       // 預覽分頁不刪共用的登入憑證(管理員自己的分頁還在用;真的失效時那邊會自己處理)
@@ -5721,7 +5723,14 @@
       });
       table.appendChild(tbody);
       wrap.appendChild(table);
-      p.appendChild(wrap);
+      // 可收合:預設收起,展開/收起的狀態在重畫報表(換篩選、重新整理)時保留
+      const details = el('details', 'numbers');
+      details.open = selfOrderOpen;
+      details.appendChild(el('summary', null, '查看清單（' + items.length + ' 筆）'));
+      // 已經被重畫掉的舊清單不算(toggle 事件是排隊觸發的,可能晚於重畫或登出)
+      details.addEventListener('toggle', function () { if (details.isConnected) selfOrderOpen = details.open; });
+      details.appendChild(wrap);
+      p.appendChild(details);
       return p;
     }
 
