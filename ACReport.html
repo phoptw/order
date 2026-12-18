@@ -2741,10 +2741,112 @@
         transition: none !important;
       }
     }
+
+    /* 手機打開時的「開啟通知」提醒 */
+    .push-ask { position: fixed; inset: 0; z-index: 9000; background: rgba(0, 0, 0, .45); display: flex; align-items: flex-end; justify-content: center; padding: 16px; }
+    .push-ask[hidden] { display: none; }
+    .push-ask-card { width: 100%; max-width: 440px; background: var(--surface, #fff); border-radius: 16px; padding: 20px 18px 16px; box-shadow: 0 8px 30px rgba(0, 0, 0, .2); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow-y: auto; }
+    .push-ask-card h2 { font-size: 18px; margin: 0 0 8px; color: var(--text); }
+    .push-ask-card p { margin: 0 0 10px; font-size: 15px; line-height: 1.6; color: var(--text-2); }
+    .push-ask-card ol { margin: 0 0 12px; padding-left: 22px; font-size: 15px; line-height: 1.7; color: var(--text); }
+    .push-ask-btns { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+    .push-ask-btns .btn { width: 100%; min-height: 44px; justify-content: center; }
   </style>
 </head>
 
 <body class="logged-out">
+  <!-- 手機版 Edge 不能用(收不到通知、加到桌面也只是捷徑):整頁蓋住,教他改用 Chrome(Android)/ Safari(iPhone)。電腦版 Edge 不受影響 -->
+  <div id="edgeBlock" class="edge-block" role="dialog" aria-modal="true" aria-labelledby="edgeBlockTitle" hidden>
+    <style>
+      .edge-block { position: fixed; inset: 0; z-index: 10000; background: #f4f5f7; overflow-y: auto; padding: 24px 18px 40px; }
+      .edge-card { max-width: 460px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 22px 20px; box-shadow: 0 2px 10px rgba(0, 0, 0, .06); }
+      .edge-card h1 { font-size: 20px; margin: 0 0 8px; line-height: 1.4; }
+      .edge-card .edge-why { color: #555; font-size: 15px; margin: 0 0 16px; line-height: 1.6; }
+      .edge-card ol { margin: 0 0 18px; padding-left: 22px; font-size: 15px; line-height: 1.7; }
+      .edge-card ol li { margin-bottom: 8px; }
+      .edge-card b { color: #111; }
+      .edge-url { display: block; word-break: break-all; background: #f1f3f5; border-radius: 8px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px; user-select: all; }
+      .edge-btns { display: flex; flex-direction: column; gap: 10px; }
+      .edge-btn { appearance: none; border: 0; border-radius: 10px; min-height: 46px; font-size: 16px; font-weight: 600; cursor: pointer; text-decoration: none;
+        display: flex; align-items: center; justify-content: center; }
+      .edge-btn.primary { background: #1a73e8; color: #fff; }
+      .edge-btn.secondary { background: #e8eaed; color: #111; }
+      .edge-note { color: #777; font-size: 13px; margin-top: 14px; line-height: 1.6; }
+    </style>
+    <div class="edge-card">
+      <h1 id="edgeBlockTitle"></h1>
+      <p class="edge-why">手機版 Edge 收不到訂單通知，加到桌面也只是捷徑，所以這個系統不能用 Edge 開。</p>
+      <ol id="edgeSteps"></ol>
+      <code class="edge-url" id="edgeUrl"></code>
+      <div class="edge-btns">
+        <a class="edge-btn primary" id="edgeOpenChrome" hidden>用 Chrome 打開</a>
+        <button type="button" class="edge-btn secondary" id="edgeCopy">複製網址</button>
+      </div>
+      <p class="edge-note">電腦上用 Edge 不受影響。</p>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var ua = navigator.userAgent;
+      // EdgA = Android 版 Edge;EdgiOS = iPhone / iPad 版 Edge(電腦版是 Edg/,不擋)
+      var android = /EdgA\//.test(ua);
+      var ios = /EdgiOS\//.test(ua);
+      if (!android && !ios) return;
+      window.EDGE_MOBILE_BLOCKED = true;
+      var box = document.getElementById('edgeBlock');
+      var url = location.origin + location.pathname; // 不帶 # 後面(預覽、寄信助手等)
+      document.getElementById('edgeBlockTitle').textContent = android ? '請改用 Google Chrome 打開' : '請改用 Safari 打開';
+      var steps = android ? [
+        '按下面「用 Chrome 打開」；打不開的話，按「複製網址」，再打開 <b>Google Chrome</b> 貼到網址列。',
+        '在 Chrome 按右上角 <b>⋮</b> →「<b>加到主畫面</b>」（或「<b>安裝應用程式</b>」）→「<b>安裝</b>」。',
+        '回到手機桌面，點 <b>Big Order</b> 圖示打開、登入。',
+        '點右上角 <b>鈴鐺</b> →「<b>開啟通知</b>」→「<b>允許</b>」。'
+      ] : [
+        '按下面「複製網址」，打開 <b>Safari</b>，貼到網址列前往。',
+        '在 Safari 按下方的 <b>分享</b> 按鈕（方框加向上箭頭）→「<b>加入主畫面</b>」→「<b>新增</b>」。',
+        '回到手機桌面，點 <b>Big Order</b> 圖示打開、登入。',
+        '點右上角 <b>鈴鐺</b> →「<b>開啟通知</b>」→「<b>允許</b>」。'
+      ];
+      document.getElementById('edgeSteps').innerHTML = steps.map(function (s) { return '<li>' + s + '</li>'; }).join('');
+      document.getElementById('edgeUrl').textContent = url;
+      if (android) {
+        var chrome = document.getElementById('edgeOpenChrome');
+        chrome.href = 'intent://' + location.host + location.pathname + '#Intent;scheme=https;package=com.android.chrome;end';
+        chrome.hidden = false;
+      }
+      var copyBtn = document.getElementById('edgeCopy');
+      copyBtn.addEventListener('click', function () {
+        function done(ok) {
+          copyBtn.textContent = ok ? '已複製網址 ✓' : '請長按上面的網址複製';
+          setTimeout(function () { copyBtn.textContent = '複製網址'; }, 2500);
+        }
+        function legacy() {
+          var t = document.createElement('textarea');
+          t.value = url;
+          t.setAttribute('readonly', '');
+          t.style.position = 'fixed';
+          t.style.opacity = '0';
+          document.body.appendChild(t);
+          t.select();
+          t.setSelectionRange(0, 99999);
+          var ok = false;
+          try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+          t.remove();
+          done(ok);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(function () { done(true); }, legacy);
+        else legacy();
+      });
+      box.hidden = false;
+      document.documentElement.style.overflow = 'hidden';
+      // 後面的畫面全部不能點、不能用鍵盤操作
+      document.addEventListener('DOMContentLoaded', function () {
+        Array.prototype.forEach.call(document.body.children, function (c) {
+          if (c !== box && c.tagName !== 'SCRIPT') { c.setAttribute('inert', ''); c.setAttribute('aria-hidden', 'true'); }
+        });
+      });
+    })();
+  </script>
   <!-- 登入畫面 -->
   <main id="loginPanel" class="login">
     <!-- 登入:公司信箱收 6 位數驗證碼(管理員另有密碼備用) -->
@@ -3394,7 +3496,68 @@
       return out;
     }
 
+    // ===== 裝置金鑰(背景自動重新登記推播用,2026-12-18)=====
+    // 存在 IndexedDB(sw.js 讀得到):token = 這台裝置的亂數金鑰(伺服器只存雜湊)、api = 後端網址、publicKey = 推播公鑰。
+    // 瀏覽器自己換了推播網址時,sw.js 拿這些在背景呼叫 pushRenew,不用等使用者打開網頁。關閉通知時清掉
+    const PUSH_DB = 'bigorder-push';
+    function pushDb(mode, fn) {
+      return new Promise(function (resolve, reject) {
+        if (!('indexedDB' in window)) { resolve(null); return; }
+        const open = indexedDB.open(PUSH_DB, 1);
+        open.onupgradeneeded = function () { open.result.createObjectStore('kv'); };
+        open.onerror = function () { reject(open.error); };
+        open.onsuccess = function () {
+          const db = open.result;
+          const tx = db.transaction('kv', mode);
+          const req = fn(tx.objectStore('kv'));
+          tx.oncomplete = function () { db.close(); resolve(req ? req.result : null); };
+          tx.onerror = tx.onabort = function () { db.close(); reject(tx.error); };
+        };
+      });
+    }
+    function randomB64url(n) {
+      const a = new Uint8Array(n);
+      crypto.getRandomValues(a);
+      let s = '';
+      for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]);
+      return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    // 讀(沒有就產生)這台裝置的金鑰;publicKey 有給就一起存。失敗回 ''(照舊開通知,只是沒有背景補登記)
+    function pushDeviceToken(publicKey) {
+      return pushDb('readonly', function (st) { return st.get('push'); }).then(function (cur) {
+        const rec = cur && typeof cur.token === 'string' && cur.token.length >= 40 ? cur : { token: randomB64url(32) };
+        rec.api = API_BASE_URL;
+        if (publicKey) rec.publicKey = publicKey;
+        return pushDb('readwrite', function (st) { return st.put(rec, 'push'); }).then(function () { return rec.token; });
+      }).catch(function () { return ''; });
+    }
+    function clearPushDeviceToken() {
+      return pushDb('readwrite', function (st) { return st.delete('push'); }).catch(function () { return null; });
+    }
+    function readPushDeviceToken() {
+      return pushDb('readonly', function (st) { return st.get('push'); })
+        .then(function (cur) { return cur && cur.token ? cur.token : ''; }).catch(function () { return ''; });
+    }
+    // Chrome 加入桌面(安裝)後:大約每 12 小時在背景檢查一次推播登記(瀏覽器沒有開放就略過)
+    function registerPushCheck(reg) {
+      try {
+        if (!reg || !reg.periodicSync) return;
+        navigator.permissions.query({ name: 'periodic-background-sync' }).then(function (p) {
+          if (p.state === 'granted') return reg.periodicSync.register('push-check', { minInterval: 12 * 3600 * 1000 });
+        }).catch(function () { /* 不支援就算了 */ });
+      } catch (e) { /* 不支援就算了 */ }
+    }
+    function unregisterPushCheck() {
+      try {
+        navigator.serviceWorker.getRegistration().then(function (reg) {
+          if (reg && reg.periodicSync) return reg.periodicSync.unregister('push-check');
+        }).catch(function () { return null; });
+      } catch (e) { /* 不支援就算了 */ }
+    }
+
+    let pushState = ''; // 最近一次畫出來的通知狀態(off / on / denied / unsupported / other),打開時的提醒用
     function renderPush(state) {
+      if (state !== 'busy') pushState = state;
       const actions = $('pushActions');
       actions.innerHTML = '';
       $('pushBtn').classList.toggle('on', state === 'on');
@@ -3441,12 +3604,21 @@
         pushSub = sub && Notification.permission === 'granted' ? sub : null;
         renderPush(pushSub ? (pushOtherEndpoint === pushSub.endpoint ? 'other' : 'on') : (Notification.permission === 'denied' ? 'denied' : 'off'));
         // heal:通知跟著裝置走,伺服器會改登記成現在登入的人(舊版伺服器回 kept 時才顯示「登記在別的身分」)
+        // 順便補上裝置金鑰(舊版開的通知沒有)和背景檢查,之後瀏覽器換推播網址也能自動重新登記
         if (heal && pushSub) {
           const mine = pushSub;
-          gasCall('pushSubscribe', { subscription: mine.toJSON(), heal: true }).then(function (res) {
+          let pk = '';
+          try {
+            const k = mine.options && mine.options.applicationServerKey;
+            if (k) pk = btoa(String.fromCharCode.apply(null, new Uint8Array(k))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+          } catch (e) { pk = ''; }
+          pushDeviceToken(pk).then(function (token) {
+            return gasCall('pushSubscribe', { subscription: mine.toJSON(), heal: true, renewToken: token || undefined });
+          }).then(function (res) {
             if (!res || !res.success) return;
             pushOtherEndpoint = res.kept ? mine.endpoint : '';
             if (pushSub === mine && !pushBusy) renderPush(res.kept ? 'other' : 'on');
+            navigator.serviceWorker.ready.then(registerPushCheck).catch(function () { return null; });
           }).catch(function () { /* 下次登入再試 */ });
         }
       }).catch(function () { renderPush('unsupported'); });
@@ -3467,15 +3639,19 @@
         // 舊的訂閱(例如伺服器換過金鑰)先退掉再重訂
         return reg.pushManager.getSubscription().then(function (old) { return old ? old.unsubscribe() : null; }).then(function () {
           return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToBytes(cfg.publicKey) });
+        }).then(function (sub) {
+          return pushDeviceToken(cfg.publicKey).then(function (token) { return { sub: sub, token: token, reg: reg }; });
         });
-      }).then(function (sub) {
-        return gasCall('pushSubscribe', { subscription: sub.toJSON() }).then(function (res) {
+      }).then(function (x) {
+        const sub = x.sub;
+        return gasCall('pushSubscribe', { subscription: sub.toJSON(), renewToken: x.token || undefined }).then(function (res) {
           if (!res || !res.success) {
             sub.unsubscribe();
             throw new Error(res ? res.error : '後端回傳空值');
           }
           pushSub = sub;
           pushOtherEndpoint = '';
+          registerPushCheck(x.reg);
           return gasCall('pushTest', { endpoint: sub.endpoint });
         });
       }).then(function (res) {
@@ -3502,9 +3678,16 @@
       if (!confirm('要關閉這支手機的訂單通知嗎？')) return;
       pushBusy = true;
       renderPush('busy');
-      const sub = pushSub;
+      let sub = pushSub;
       // 伺服器那邊刪不掉也沒關係:這支手機退訂後,下次推播會被推播服務退回,伺服器會自己清掉
-      gasCall('pushUnsubscribe', { endpoint: sub.endpoint }).catch(function () { return null; })
+      // 裝置金鑰一起清掉、背景檢查取消:關掉之後不會被自動重新登記回來
+      // 退訂瀏覽器「現在」的訂閱(網頁開著的期間瀏覽器可能已經在背景換了一組新的)
+      pushRegistration().then(function (reg) { return reg.pushManager.getSubscription(); })
+        .then(function (cur) { if (cur) sub = cur; }, function () { return null; })
+        .then(readPushDeviceToken).then(function (token) {
+          return gasCall('pushUnsubscribe', { endpoint: sub.endpoint, renewToken: token || undefined });
+        }).catch(function () { return null; })
+        .then(function () { unregisterPushCheck(); return clearPushDeviceToken(); })
         .then(function () { return sub.unsubscribe(); })
         .then(function () {
           pushBusy = false;
@@ -3518,6 +3701,85 @@
           refreshPushState();
         });
     }
+
+    // ===== 手機打開時檢查通知(2026-12-18)=====
+    // 管理員、AC 用手機打開(或切回來)時,這支手機沒開通知 / 通知權限掉了 / iPhone 還沒加入主畫面,就跳提醒。
+    // 按「下次再說」後,這次打開期間不再問;切到別的 App 超過 30 分鐘再回來,或下次打開網頁會再問一次
+    const IS_MOBILE = IS_IOS || /Android|Mobi/i.test(navigator.userAgent);
+    const IS_STANDALONE = (function () {
+      try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; }
+    })();
+    const PUSH_ASK_AGAIN_MS = 30 * 60 * 1000;
+    let pushAskedAt = 0;
+    function closePushAsk() {
+      const box = $('pushAsk');
+      if (box) box.remove();
+    }
+    function maybeAskPush(fresh) {
+      // 舊的提醒還開著:先關掉,依現在的狀態重新判斷(例如剛到設定把通知打開回來)
+      closePushAsk();
+      if (!IS_MOBILE || PREVIEW_AS || window.EDGE_MOBILE_BLOCKED || pushBusy) return; // 正在開啟通知:不問
+      if (role !== 'admin' && role !== 'ac') return;
+      if (!fresh && pushAskedAt && Date.now() - pushAskedAt < PUSH_ASK_AGAIN_MS) return;
+      let title = '', text = '', steps = null, canEnable = false;
+      if (pushState === 'off') {
+        title = '這支手機還沒開啟訂單通知';
+        text = role === 'ac' ? '開啟後，有新訂單寄給你的門市、或每天 9 點有訂單用餐日已過或快到用餐日時，手機會跳通知。'
+          : '開啟後，有新訂單要處理時，手機會跳通知。';
+        canEnable = true;
+      } else if (pushState === 'denied') {
+        title = '這支手機的通知被關掉了';
+        text = '手機目前不允許這個網站跳通知，收不到新訂單提醒。請照下面做：';
+        steps = IS_IOS
+          ? ['打開手機「設定」→「通知」', '找到「Big Order」，打開「允許通知」', '回來點右上角鈴鐺確認已開啟']
+          : ['在 Chrome 按右上角「⋮」→「設定」→「網站設定」→「通知」', '找到這個網站，改成「允許」（加到桌面的，也可以到手機「設定」→「應用程式」→「Big Order」→「通知」打開）', '回來點右上角鈴鐺 →「開啟通知」'];
+      } else if (pushState === 'unsupported' && IS_IOS && !IS_STANDALONE) {
+        title = 'iPhone 要加入主畫面才能收通知';
+        text = '用 Safari 照下面做，之後都從主畫面的圖示打開：';
+        steps = ['按下方的「分享」按鈕（方框加向上箭頭）→「加入主畫面」→「新增」', '回到主畫面，點「Big Order」圖示打開、登入', '點右上角鈴鐺 →「開啟通知」→「允許」'];
+      } else {
+        return; // 已開啟、登記在別的身分、或這個瀏覽器本來就不支援:不問
+      }
+      pushAskedAt = Date.now();
+      const box = el('div', 'push-ask');
+      box.id = 'pushAsk';
+      box.setAttribute('role', 'dialog');
+      box.setAttribute('aria-modal', 'true');
+      box.setAttribute('aria-labelledby', 'pushAskTitle');
+      const card = el('div', 'push-ask-card');
+      const h = el('h2', null, title);
+      h.id = 'pushAskTitle';
+      card.appendChild(h);
+      card.appendChild(el('p', null, text));
+      if (steps) {
+        const ol = el('ol');
+        steps.forEach(function (s) { ol.appendChild(el('li', null, s)); });
+        card.appendChild(ol);
+      }
+      const btns = el('div', 'push-ask-btns');
+      if (canEnable) {
+        const ok = el('button', 'btn btn-primary', '開啟通知');
+        ok.type = 'button';
+        ok.addEventListener('click', function () { closePushAsk(); enablePush(); });
+        btns.appendChild(ok);
+      }
+      const later = el('button', 'btn btn-secondary', canEnable ? '下次再說' : '知道了');
+      later.type = 'button';
+      later.addEventListener('click', closePushAsk);
+      btns.appendChild(later);
+      card.appendChild(btns);
+      box.appendChild(card);
+      document.body.appendChild(box);
+      (canEnable ? btns.firstChild : later).focus();
+    }
+    // 切到別的 App 再回來(加到桌面的 App 常常不會重新載入):重新檢查一次
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState !== 'visible' || !IS_MOBILE || $('pushBtn').hidden || !PUSH_SUPPORTED && !IS_IOS) return;
+      // 提醒還開著就一定重新檢查(可能剛到設定改了權限);否則 30 分鐘內不再問
+      const open = !!$('pushAsk');
+      if (!open && pushAskedAt && Date.now() - pushAskedAt < PUSH_ASK_AGAIN_MS) return;
+      refreshPushState(false).then(function () { maybeAskPush(open && !!$('pushAsk')); }); // 檢查期間按掉了就照冷卻時間
+    });
 
     // ===== 管理員:預覽 RC/AC 的畫面 =====
     function fillPreviewSelect(rcList, acList) {
@@ -4365,7 +4627,8 @@
         // RC 平常不收通知,只有代理 AC 期間會收到那位 AC 的通知
         const canPush = !preview && (role === 'admin' || role === 'ac' || role === 'rc');
         $('pushBtn').hidden = !canPush;
-        if (canPush) refreshPushState(true);
+        // 手機打開時:這支手機還沒開通知、或通知權限掉了,就跳出提醒(管理員、AC;RC 平常不收通知不問)
+        if (canPush) refreshPushState(true).then(function () { maybeAskPush(true); });
         // 休假代理:AC 本人、RC、管理員都可以設定(預覽時看得到面板,但不能設定 / 取消)
         $('delegBtn').hidden = !(role === 'admin' || role === 'ac' || role === 'rc');
         $('viewSwitch').classList.toggle('three', role === 'admin');
@@ -4409,6 +4672,8 @@
     function showLogin(message) {
       sessionSeq++;
       abortInflight();
+      closePushAsk(); // 「開啟通知」提醒不能蓋在登入畫面上
+      pushAskedAt = 0;
       password = '';
       sessionToken = '';
       role = '';
